@@ -1,0 +1,52 @@
+# Look of the dashboard. Light, flat and dense on purpose: it should read
+# like a research note, not a web app.
+
+[server]
+enableStaticServing = true      # serves the font files in static/
+
+[client]
+toolbarMode = "minimal"
+
+[theme]
+base = "light"
+primaryColor = "#1D3F6E"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F2F4F6"
+textColor = "#15181D"
+linkColor = "#1D3F6E"
+borderColor = "#D9DDE2"
+font = "IBM Plex Sans, Helvetica Neue, Arial, sans-serif"
+headingFont = "IBM Plex Sans, Helvetica Neue, Arial, sans-serif"
+baseFontSize = 15
+headingFontSizes = ["1.5rem", "1.1rem", "1rem", "1rem", "1rem", "1rem"]
+headingFontWeights = [600, 600, 600, 600, 600, 600]
+baseRadius = "2px"
+buttonRadius = "2px"
+showSidebarBorder = true
+
+[[theme.fontFaces]]
+family = "IBM Plex Sans"
+url = "app/static/ibm-plex-sans-latin-400-normal.woff2"
+weight = 400
+
+[[theme.fontFaces]]
+family = "IBM Plex Sans"
+url = "app/static/ibm-plex-sans-latin-500-normal.woff2"
+weight = 500
+
+[[theme.fontFaces]]
+family = "IBM Plex Sans"
+url = "app/static/ibm-plex-sans-latin-600-normal.woff2"
+weight = 600
+
+# the memo is set in a serif so it reads as a written note
+
+[[theme.fontFaces]]
+family = "IBM Plex Serif"
+url = "app/static/ibm-plex-serif-latin-400-normal.woff2"
+weight = 400
+
+[[theme.fontFaces]]
+family = "IBM Plex Serif"
+url = "app/static/ibm-plex-serif-latin-600-normal.woff2"
+weight = 600

@@ -36,7 +36,7 @@ class FakeClient:
                                usage=SimpleNamespace(input_tokens=10, output_tokens=5))
 
 
-def fake_research(a, b, tracer, client=None):
+def fake_research(a, b, tracer, client=None, as_of=None):
     fund = lambda t: {"ticker": t, "company": t, "ratios": {"revenue_growth": 0.1},
                       "metrics": {"cash": {"values": [{"value": 5}], "stale": False}}}
     return {"reports": {}, "seconds": 0.1, "sources": {
@@ -68,3 +68,28 @@ def test_code_overrides_pm_when_risk_rejected(tracer, monkeypatch):
     r = orch.run_pod("AAA", "BBB", tracer, FakeClient([PM_GOOD]))
     assert r["risk_decision"].approved is False
     assert r["pm"].decision == "pass"
+
+
+def test_bad_pairs_are_stopped_before_any_model_call():
+    from src.preflight import PodInputError, check_pair
+
+    def fundamentals(t):
+        if t == "ZZZZ":
+            raise ValueError("not found")
+        return {"metrics": {"revenue": {"values": [{"value": 1}] if t != "SPY" else []}}}
+
+    for a, b, words in [("COST", "COST", "two different"), ("C0ST!", "TGT", "doesn't look like"),
+                        ("ZZZZ", "TGT", "SEC's company list"), ("COST", "SPY", "no recent 10-K")]:
+        with pytest.raises(PodInputError, match=words):
+            check_pair(a, b, fundamentals)
+    check_pair("cost", " tgt ", fundamentals)      # tidy input is fine
+
+
+def test_failed_run_is_written_to_the_trace(tracer):
+    class Broken:
+        messages = property(lambda self: self)
+        def create(self, **kw):
+            raise RuntimeError("api down")
+    with pytest.raises(RuntimeError):
+        orch.run_pod("AAA", "BBB", tracer, Broken())
+    assert any(r.get("event") == "run_failed" for r in tracer.records)

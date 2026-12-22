@@ -55,3 +55,54 @@ def test_memo_shows_ratios_as_percent():
     assert pretty(-0.1759, "HD.ratios.operating_cash_flow_growth") == "-17.59%"
     assert pretty(0.917, "market.pair.correlation") == "0.917"
     assert pretty(164.68e9, "HD.latest.revenue") == "$164.68B"
+
+
+def _result():
+    sheet = {"AAA": {"ratios": {"revenue_growth": 0.1014, "free_cash_flow": 5e9, "fiscal_year_end": "2026-08-30"},
+                     "latest": {"net_income": 10e9, "revenue": 100e9},
+                     "valuation": {"market_cap": 200e9, "pe_ratio": 20.0, "price_to_sales": 2.0, "fcf_yield": 0.025},
+                     "source": {"filed": "2026-10-08"}},
+             "market": {"as_of": "2026-12-21", "AAA": {"last_price": 100.0}, "BBB": {"last_price": 50.0},
+                        "pair": {"correlation": 0.6}}}
+    cite = lambda value, path: {"label": "x", "value": value, "path": path}
+    return {"fact_sheet": sheet, "risk_decision": {"long": "AAA", "short": "BBB", "stop_loss_pct": 0.07},
+            "risk_assessment": {}, "bull": {"key_numbers": [cite(10.14, "AAA.ratios.revenue_growth")]},
+            "bear": {"key_numbers": [cite(0.9, "market.pair.correlation")]},
+            "pm": {"key_numbers": [cite(0.07, "risk_decision.stop_loss_pct"), cite(1, "AAA.made.up")]}}
+
+
+def test_evidence_rows_match_the_fact_checker():
+    from src.evidence import cited_numbers, typical_swing, valuation_lines
+    rows = cited_numbers(_result())
+    assert [r["ok"] for r in rows] == [True, False, True, False]
+    assert rows[0]["source"] == "AAA 10-K, fiscal year ending 2026-08-30, filed 2026-10-08"
+    assert rows[1]["source"].startswith("Yahoo Finance daily closes to 2026-12-21")
+    assert rows[3]["in_data"] is None
+    lines = valuation_lines(_result()["fact_sheet"], "AAA")
+    assert lines[0] == "P/E = market value $200.00B / net income $10.00B = 20.0x" and len(lines) == 4
+    assert lines[-1] == "Income figures: fiscal year ending 2026-08-30"
+    assert round(typical_swing(400_000, 0.30, 6)) == 84853
+
+
+def test_calls_are_marked_to_market():
+    from src.track import mark, spread_since
+    assert round(spread_since(100, 50, 110, 50), 4) == 0.10        # long up 10%, short flat
+    assert round(spread_since(100, 50, 100, 55), 4) == -0.10       # short up 10% hurts
+    assert mark(_result(), {"AAA": 105.0, "BBB": 50.0}) == 0.05
+    assert mark(_result(), {"AAA": 105.0}) is None
+
+
+def test_fact_sheet_links_to_the_filing():
+    from src.facts import filing_source
+    data = {"cik": "909832", "metrics": {"revenue": {"values": [
+        {"period_end": "2026-08-30", "filed": "2026-10-08", "accession": "0000909832-26-000101", "value": 1}]}}}
+    src = filing_source(data)
+    assert src["url"] == "https://www.sec.gov/Archives/edgar/data/909832/000090983226000101/"
+    assert src["fiscal_year_end"] == "2026-08-30"
+
+
+def test_dates_and_form_names_are_not_treated_as_figures():
+    from src.fact_check import check_text
+    sheet = {"TGT": {"recent": {"revenue_ytd_growth": 0.0635}}}
+    text = "The 10-Q for the nine months to 2026-10-31 shows revenue up 6.35%, against the last 10-K."
+    assert check_text({"t": text}, sheet) == []

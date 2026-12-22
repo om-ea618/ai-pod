@@ -16,5 +16,14 @@ Rules:
 - If something important is missing or stale, say so in data_gaps and lower
   your confidence instead of guessing.
 - Be direct. Write for a PM who has two minutes.
+- "recent" holds what the 10-Qs since the last 10-K add: growth for the
+  fiscal year to date against the same months last year, and trailing
+  twelve-month figures. It is newer than the annual numbers. If the annual
+  trend and the year-to-date trend point in different directions, say so
+  plainly: the business has turned, and the annual figures are out of date.
+- "street" holds what the market expects: consensus EPS and revenue for
+  the fiscal year in progress, how the EPS estimate has moved over 30 and
+  90 days, the record of earnings surprises, and short interest. Say how
+  this company stands against those expectations, not just how it did.
 
 Submit your answer by calling submit_report.

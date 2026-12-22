@@ -15,8 +15,17 @@ TRADING_DAYS = 252
 
 
 @retry(wait=wait_exponential(min=1, max=10), stop=stop_after_attempt(3), reraise=True)
-def _download_closes(tickers: list[str], period: str) -> pd.DataFrame:
-    df = yf.download(tickers, period=period, auto_adjust=True, progress=False)
+def _download_closes(tickers: list[str], period: str, as_of: str | None = None,
+                     adjusted: bool = True) -> pd.DataFrame:
+    """Daily closes. With as_of, the window ends on that date, so nothing
+    after it can leak into a backtest."""
+    if as_of:
+        end = pd.Timestamp(as_of)
+        years = int(period.rstrip("y")) if period.endswith("y") else 1
+        df = yf.download(tickers, start=end - pd.DateOffset(years=years), end=end + pd.Timedelta(days=1),
+                         auto_adjust=adjusted, progress=False)
+    else:
+        df = yf.download(tickers, period=period, auto_adjust=adjusted, progress=False)
     closes = df["Close"]
     if isinstance(closes, pd.Series):
         closes = closes.to_frame(tickers[0])
@@ -77,6 +86,28 @@ def compute_pair_stats(closes: pd.DataFrame, a: str, b: str, bench: str) -> dict
     }
 
 
+def pair_history(closes: pd.DataFrame, a: str, b: str, window: int = 60) -> dict:
+    """Daily series for the charts: both stocks indexed to 100, and the rolling
+    z-score of the pair's relative price. Pure function, same data as the stats."""
+    px = closes[[a, b]].dropna()
+    ratio = np.log(px[a] / px[b])
+    z = (ratio - ratio.rolling(window).mean()) / ratio.rolling(window).std()
+    return {
+        "dates": [str(d.date()) for d in px.index],
+        a: [round(float(v), 2) for v in px[a] / px[a].iloc[0] * 100],
+        b: [round(float(v), 2) for v in px[b] / px[b].iloc[0] * 100],
+        "zscore": [None if pd.isna(v) else round(float(v), 2) for v in z],
+        "window": window,
+    }
+
+
+@cached("prices")
+def get_pair_history(a: str, b: str) -> dict:
+    cfg = load_config()["market"]
+    a, b = a.upper(), b.upper()
+    return pair_history(_download_closes([a, b], cfg["lookback"]), a, b)
+
+
 def _market_cap(ticker: str) -> float | None:
     """Market cap from Yahoo. Valuation is optional: on any error, return None."""
     try:
@@ -88,11 +119,20 @@ def _market_cap(ticker: str) -> float | None:
 
 
 @cached("prices")
-def get_pair_market_data(a: str, b: str) -> dict:
+def get_pair_market_data(a: str, b: str, as_of: str | None = None, shares: dict | None = None) -> dict:
+    """Live: market value from Yahoo. With as_of: share count from the SEC
+    filing known that day times that day's unadjusted close."""
     cfg = load_config()["market"]
     a, b = a.upper(), b.upper()
-    closes = _download_closes([a, b, cfg["benchmark"]], cfg["lookback"])
+    closes = _download_closes([a, b, cfg["benchmark"]], cfg["lookback"], as_of)
     stats = compute_pair_stats(closes, a, b, cfg["benchmark"])
-    for t in (a, b):
-        stats["stocks"][t]["market_cap"] = _market_cap(t)
+    if as_of:
+        raw = _download_closes([a, b], "1y", as_of, adjusted=False)
+        for t in (a, b):
+            n = (shares or {}).get(t)
+            stats["stocks"][t]["market_cap"] = round(n * float(raw[t].dropna().iloc[-1]), 0) if n else None
+        stats["source"] += f", window ending {as_of}"
+    else:
+        for t in (a, b):
+            stats["stocks"][t]["market_cap"] = _market_cap(t)
     return stats

@@ -1,12 +1,14 @@
-# Pair scan
+# Pair scan, 2026-12-22
 
-| Decision | Conviction | Pair | Per leg | Title | Run |
-|---|---|---|---|---|---|
-| TRADE | 6/10 | COST/TGT | $390,000 | Long COST / short TGT: double-digit grower against a shrinking retailer, sized small | `20261222-105550-6f4413` |
-| TRADE | 6/10 | HD/LOW | $800,000 | Long LOW / short HD: same earnings trend, cheaper multiple, better cash flow | `20261222-105650-2038ac` |
-| TRADE | 6/10 | KO/PEP | $830,000 | Long KO / Short PEP: earnings divergence is real, but KO's premium is the price of admission | `20261222-105815-44561b` |
-| TRADE | 6/10 | UNH/CVS | $390,000 | Long UNH / Short CVS: cheaper earnings and a margin-recovery story, sized small | `20261222-110211-4c6daa` |
-| PASS | 5/10 | WMT/TGT | - | Pass on long WMT / short TGT: right fundamentals, wrong price for the long | `20261222-105917-8bbf30` |
-| PASS | 3/10 | V/MA | - | Pass on long V / short MA: entry stretched, fundamental gap unproven | `20261222-110022-968bee` |
-| PASS | 3/10 | MSFT/ORCL | - | MSFT / ORCL: pass because risk rejected the trade | `20261222-110119-78624b` |
-| PASS | 3/10 | XOM/CVX | - | Pass on long XOM / short CVX: the long leg has no fundamental or valuation support | `20261222-110322-266d58` |
+Eight pairs on current data: 10-K and 10-Q figures from SEC EDGAR, the latest earnings releases, consensus and short interest from Yahoo Finance. Run in two batches the same afternoon. Sorted by decision, then conviction.
+
+| Decision | Conviction | Pair as typed | Trade | Per leg | Headline | Run |
+|---|---|---|---|---|---|---|
+| TRADE | 6/10 | WMT/TGT | long TGT, short WMT | $270,000 | Long TGT / short WMT: 14.7x vs 46.1x trailing earnings, with TGT's YTD operating income up 43.62% | `20261222-135731-3eb721` |
+| TRADE | 6/10 | XOM/CVX | long CVX, short XOM | $600,000 | Long CVX / short XOM: 8.55% FCF yield against 2.95% on equal 12.6x vs 12.8x forward earnings | `20261222-141200-543ddb` |
+| PASS | 4/10 | HD/LOW | - | - | Pass on long HD / short LOW: 22.8x vs 18.1x earnings for only a modest quality gap | `20261222-135533-f05b99` |
+| PASS | 4/10 | KO/PEP | - | - | Pass KO/PEP: KO's 27.3x earnings vs PEP's 17.1x isn't paid for by a margin lead that is partly priced in | `20261222-135638-f9c889` |
+| PASS | 4/10 | UNH/CVS | - | - | Pass long CVS / short UNH: UNH's 26.69% YTD operating income growth and 14.51% forecast beat offset CVS's 9.2x P/E | `20261222-140541-92ffc7` |
+| PASS | 3/10 | COST/TGT | - | - | Pass on long COST / short TGT: 47.0x against 14.7x earnings, and TGT profit growth is the stronger | `20261222-135441-93b75a` |
+| PASS | 3/10 | MSFT/ORCL | - | - | Pass on long MSFT / short ORCL: risk rejected it, spread volatility 55.17% against a 45% limit | `20261222-140438-b98bd9` |
+| PASS | 3/10 | V/MA | - | - | Pass V/MA: 60-day spread z-score of 1.67 and no real growth gap (V 14.8% vs MA 18.2% net income) | `20261222-141045-e2ffe5` |

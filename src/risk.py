@@ -30,7 +30,7 @@ class RiskDecision(BaseModel):
 
 def size_pair(long: str, short: str, spread_vol: float, correlation: float,
               assessment: RiskAssessment, limits: dict | None = None,
-              book_check=pretrade_check) -> RiskDecision:
+              book_check=pretrade_check, short_interest: float | None = None) -> RiskDecision:
     lim = limits or load_config()["risk"]
     checks = []
 
@@ -51,6 +51,15 @@ def size_pair(long: str, short: str, spread_vol: float, correlation: float,
         size *= 0.5
     check("hedge quality", not weak,
           f"correlation {correlation:.2f}" + (" is weak, size halved" if weak else " is acceptable"))
+
+    crowded_at = lim.get("crowded_short_pct_float", 0.15)
+    if short_interest is not None:
+        crowded = short_interest > crowded_at
+        if crowded:
+            size *= 0.5
+        check("short leg not crowded", not crowded,
+              f"{short_interest:.1%} of the float is sold short vs {crowded_at:.0%} limit"
+              + (", size halved" if crowded else ""))
 
     size = round(min(size, lim["max_leg_usd"]) / 10_000) * 10_000   # round to $10k
     ok &= check("position big enough to matter", size >= lim["min_leg_usd"],

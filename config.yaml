@@ -4,6 +4,10 @@ sec:
   # The SEC asks every automated request to identify itself as "Name email".
   # Put yours in .env as SEC_USER_AGENT (kept out of the code and out of git).
   user_agent_env: "SEC_USER_AGENT"
+  # Tickers the SEC list points to a filer with no history yet. Exxon moved
+  # its ticker to a new holding company in 2026; the 10-K history is under the old CIK.
+  cik_overrides:
+    XOM: {cik: 34088, name: "EXXON MOBIL CORP"}
 
 cache:
   dir: ".cache"
@@ -11,6 +15,7 @@ cache:
     sec: 24      # filings change rarely
     prices: 12
     news: 1
+    street: 12   # consensus and short interest move slowly
 
 market:
   lookback: "1y"
@@ -21,11 +26,14 @@ models:
   strong: "claude-sonnet-5-5"   # debate, risk, final decision
   max_tokens: 4000              # bull/bear/PM answers are long; 2000 cut them off
   max_retries: 2                # re-ask if the output fails validation
+  training_cutoff: null         # YYYY-MM-DD from the provider's model page; the backtest needs it
 
 agents:                         # which model each agent uses
   fundamentals: fast
   market: fast
   news: fast
+  earnings: fast
+  followup: strong
   bull: strong
   bear: strong
   risk: strong
@@ -45,6 +53,7 @@ risk:                            # hard limits, enforced in code (src/risk.py)
   max_spread_vol: 0.45           # spread more volatile than this: no trade
   weak_hedge_correlation: 0.30   # below this, halve the size
   max_stop_loss_pct: 0.10        # stop can never be looser than 10% on the spread
+  crowded_short_pct_float: 0.15     # short leg above this: crowded, halve the size
 
 book:                           # the Morning Risk & Recon database
   db_path: "../morning-risk-recon/data/fund.db"   # relative to this project

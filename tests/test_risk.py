@@ -38,3 +38,11 @@ def test_fact_paths_resolve():
     sheet = {"COST": {"ratios": {"gross_margin": 0.1282}}, "market": {"pair": {"correlation": 0.38}}}
     assert resolve(sheet, "COST.ratios.gross_margin") == 0.1282
     assert resolve(sheet, "market.pair.correlation") == 0.38
+
+
+def test_crowded_short_is_halved_not_rejected():
+    calm = size_pair("A", "B", 0.30, 0.6, ra(), LIMITS, book_check=lambda s: (True, ""), short_interest=0.04)
+    crowded = size_pair("A", "B", 0.30, 0.6, ra(), LIMITS, book_check=lambda s: (True, ""), short_interest=0.22)
+    assert crowded.approved and crowded.long_usd == round(calm.long_usd / 2 / 10_000) * 10_000
+    check = next(c for c in crowded.checks if c.rule == "short leg not crowded")
+    assert not check.passed and "22.0% of the float" in check.detail

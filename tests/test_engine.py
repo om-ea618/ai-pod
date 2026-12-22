@@ -131,3 +131,32 @@ def test_final_attempt_escalates_to_strong_model(tracer):
     client = Recording([bad, bad, GOOD])
     run_agent("fundamentals", {"x": 1}, FundamentalsReport, tracer, client)
     assert client.models == ["claude-haiku-5-5", "claude-haiku-5-5", "claude-sonnet-5-5"]
+
+
+def test_out_of_credit_stops_everything(tracer):
+    from src.engine import AccountError
+
+    class Broke:
+        messages = property(lambda self: self)
+
+        def create(self, **kw):
+            raise RuntimeError("400 Your credit balance is too low to access the Anthropic API")
+    with pytest.raises(AccountError, match="out of credit"):
+        run_agent("fundamentals", {"x": 1}, FundamentalsReport, tracer, Broke())
+
+
+def test_optional_inputs_dont_hide_an_account_error(tracer):
+    from src.engine import AccountError
+    from src.research import _no_news, _optional
+
+    def broke():
+        raise AccountError("out of credit")
+    with pytest.raises(AccountError):
+        _optional("news", broke, _no_news, tracer)
+
+
+def test_repair_ignores_junk_after_a_list_sent_as_text():
+    from src.engine import repair_output
+    from src.schemas import EarningsReport
+    raw = {"data_gaps": '["UNH release is truncated"]}]'}
+    assert repair_output(raw, EarningsReport)["data_gaps"] == ["UNH release is truncated"]

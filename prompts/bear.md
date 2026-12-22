@@ -24,5 +24,13 @@ Rules:
 - Check valuation (P/E, price-to-sales, FCF yield) and the spread z-score
   in the fact sheet. A long that is far more expensive, or a spread that is
   already stretched, is a real objection.
+- Check "recent" (year to date and trailing twelve months, from 10-Qs)
+  against the annual figures the bull used. A thesis built on an annual
+  trend that the latest 10-Qs have reversed is a serious objection.
+- Test the bull against expectations: is the long's good news already in
+  consensus (forecast near consensus, estimates rising, a record of beats)?
+  Is the short crowded (street.crowding.short_pct_float, days_to_cover)?
+  A reported EPS inflated by one-offs from the earnings release is not a
+  beat.
 
 Submit your answer by calling submit_report.

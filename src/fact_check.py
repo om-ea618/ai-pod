@@ -69,6 +69,7 @@ def _all_numbers(node) -> list[float]:
 
 
 NUM = re.compile(r"(?P<dollar>\$)?(?P<num>-?\d[\d,]*\.?\d*)\s*(?P<suffix>%|[BMK]\b|billion|million)?", re.I)
+NOT_DATA = re.compile(r"\b\d{4}-\d{2}-\d{2}\b|\b(?:10-[KQ]|20-F|8-K)\b")
 SCALE = {"b": 1e9, "billion": 1e9, "m": 1e6, "million": 1e6, "k": 1e3}
 
 
@@ -106,7 +107,8 @@ def check_text(texts: dict[str, str], sheet: dict) -> list[FactIssue]:
     facts = _all_numbers(sheet)
     issues = []
     for where, text in texts.items():
-        for m in NUM.finditer(text or ""):
+        text = NOT_DATA.sub(" ", text or "")       # dates and form names aren't figures
+        for m in NUM.finditer(text):
             ok = _text_number_ok(m, facts)
             if ok is False:
                 issues.append(FactIssue(where=where, detail=f"'{m.group(0).strip()}' not found in the data"))

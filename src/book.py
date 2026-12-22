@@ -88,3 +88,15 @@ def record_proposal(run_id: str, risk_decision, pm, team: str | None = None,
              risk_decision.long, risk_decision.short, risk_decision.long_usd,
              risk_decision.stop_loss_pct, pm.conviction, pm.title))
     return True
+
+
+def list_proposals(db: Path | None = None) -> list[dict]:
+    """Ideas the pod approved, newest first, for the review queue."""
+    db = db or _db_path()
+    if db is None:
+        return []
+    with sqlite3.connect(db) as conn:
+        conn.row_factory = sqlite3.Row
+        conn.execute(PROPOSALS)
+        rows = conn.execute("SELECT * FROM pod_proposals ORDER BY created_at DESC").fetchall()
+    return [dict(r) for r in rows]

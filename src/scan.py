@@ -9,6 +9,7 @@
 import sys
 
 from src.config import ROOT
+from src.engine import AccountError
 from src.orchestrator import run_pod
 
 DEFAULT_PAIRS = ["COST:TGT", "HD:LOW", "KO:PEP", "WMT:TGT",
@@ -26,6 +27,12 @@ def main(pairs: list[str]) -> None:
             rows.append((pm.decision.upper(), pm.conviction, f"{a}/{b}",
                          f"${rd.long_usd:,.0f}" if pm.decision == "trade" else "-",
                          pm.title, r["run_id"]))
+        except AccountError as e:          # no credit: every pair after this would fail too
+            rows.append(("ERROR", 0, f"{a}/{b}", "-", str(e)[:80], "-"))
+            rows += [("NOT RUN", 0, p.upper().replace(":", "/"), "-", "stopped: account error", "-")
+                     for p in pairs[pairs.index(p) + 1:]]
+            print(f"\n{e}")
+            break
         except Exception as e:             # one bad pair shouldn't stop the scan
             rows.append(("ERROR", 0, f"{a}/{b}", "-", str(e)[:80], "-"))
 
@@ -33,8 +40,11 @@ def main(pairs: list[str]) -> None:
     lines = ["| Decision | Conviction | Pair | Per leg | Title | Run |", "|---|---|---|---|---|---|"]
     lines += [f"| {d} | {c}/10 | {p} | {s} | {t} | `{rid}` |" for d, c, p, s, t, rid in rows]
     table = "\n".join(lines)
-    out = ROOT / "runs" / "scan.md"
+    from datetime import datetime
+    out = ROOT / "runs" / f"scan-{datetime.now():%Y%m%d-%H%M}.md"      # earlier scans are kept
+    out.parent.mkdir(exist_ok=True)
     out.write_text("# Pair scan\n\n" + table + "\n")
+    (ROOT / "runs" / "scan.md").write_text(out.read_text())               # latest, for convenience
     print("\n" + table + f"\n\nsaved: {out.relative_to(ROOT)}")
 
 

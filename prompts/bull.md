@@ -20,5 +20,16 @@ Rules:
 - The fact sheet has valuation (P/E, price-to-sales, FCF yield, computed in
   code) and the spread z-score. Use them: is the long cheap or expensive
   versus the short, and is now a sensible entry?
+- Where a company has "recent" figures (year to date and trailing twelve
+  months, from 10-Qs), build on those first. An annual number up to a year
+  old is weak evidence if the year-to-date figure says the opposite.
+- Stocks move on results against expectations. The fact sheet has the
+  pod's own forecast for each company (forecast.base, built in code from
+  the 10-Qs) and how it compares with consensus (forecast.eps_vs_consensus,
+  forecast.revenue_vs_consensus). The strongest pair is one where the long
+  is likely to beat what analysts expect and the short to miss. Revenue
+  against consensus is the cleaner comparison; check forecast.basis_check
+  and the earnings release's one-offs before leaning on EPS.
+- Use the earnings release reader's report for guidance and one-offs.
 
 Submit your answer by calling submit_report.

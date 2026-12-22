@@ -111,3 +111,29 @@ class PMDecision(BaseModel):
     risks: list[str] = Field(min_length=1, max_length=4)
     exit_plan: str = Field(description="When to take profit or cut: stop, horizon, what would change your mind")
     key_numbers: list[CitedNumber] = Field(min_length=3, max_length=8)
+
+
+class ReleaseRead(BaseModel):
+    ticker: str
+    period: str = Field(description="The quarter or year the release reports, as the release names it")
+    filed: str = Field(description="Filing date, copied from the input")
+    results: str = Field(description="2-3 sentences: what the company reported, in its own terms")
+    guidance: Literal["raised", "maintained", "lowered", "introduced", "withdrawn", "none given", "unclear"]
+    guidance_detail: str = Field(description="What the outlook says, or that there is none")
+    one_offs: list[str] = Field(default_factory=list, max_length=8,
+                                description="Items that inflate or depress reported (GAAP) results this year")
+    watch: list[str] = Field(default_factory=list, max_length=6,
+                             description="What to check in the next report, at most 4")
+
+
+class EarningsReport(BaseModel):
+    companies: list[ReleaseRead] = Field(min_length=1, max_length=2)
+    comparison: str = Field(description="2-3 sentences: what the two releases say about the pair")
+    confidence: Literal["low", "medium", "high"]
+    data_gaps: list[str] = Field(default_factory=list)
+
+
+class FollowUpAnswer(BaseModel):
+    answer: str = Field(description="The answer in plain prose, 1-3 short paragraphs")
+    numbers_used: list[CitedNumber] = Field(default_factory=list, max_length=8)
+    changes_the_call: bool = Field(description="True if the honest answer weakens or reverses the decision")

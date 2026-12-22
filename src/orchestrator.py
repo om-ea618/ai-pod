@@ -5,10 +5,12 @@
 import json
 import logging
 
-from src.debate import run_debate
+from src.debate import backtest_note, run_debate
 from src.engine import run_agent
 from src.book import record_proposal
 from src.fact_check import check_pm
+from src.preflight import check_pair
+from src.tools.market import get_pair_history
 from src.memo import render_memo
 from src.research import run_research
 from src.schemas import PMDecision
@@ -18,11 +20,34 @@ log = logging.getLogger(__name__)
 MAX_PM_REVISIONS = 1
 
 
-def run_pod(a: str, b: str, tracer: Tracer | None = None, client=None) -> dict:
+def run_pod(a: str, b: str, tracer: Tracer | None = None, client=None, as_of: str | None = None) -> dict:
+    """as_of runs the pod as it would have run on a past date: only filings
+    made by then, prices up to then, no news, no fund book, nothing recorded."""
+    check_pair(a, b)                       # fails fast, before any model call
     tracer = tracer or Tracer()
+    try:
+        return _run(a, b, tracer, client, as_of)
+    except Exception as e:
+        tracer.log(event="run_failed", error=f"{type(e).__name__}: {e}"[:500])
+        raise
+
+
+def _save_history(a: str, b: str, tracer: Tracer) -> None:
+    """Price series for the dashboard charts. Nice to have, never fatal."""
+    try:
+        history = get_pair_history(a, b)
+        if history:
+            tracer.save("history.json", history)
+    except Exception as e:
+        log.warning("no price history saved for %s/%s: %s", a, b, e)
+
+
+def _run(a: str, b: str, tracer: Tracer, client, as_of: str | None = None) -> dict:
     with Timer() as total:
-        research = run_research(a, b, tracer, client)
-        debate = run_debate(research, tracer, client)
+        research = run_research(a, b, tracer, client, as_of)
+        if not as_of:
+            _save_history(a.upper(), b.upper(), tracer)
+        debate = run_debate(research, tracer, client, as_of)
         sheet, rd = debate["fact_sheet"], debate["risk_decision"]
 
         payload = {
@@ -32,6 +57,8 @@ def run_pod(a: str, b: str, tracer: Tracer | None = None, client=None) -> dict:
             "bear_case": debate["bear"].model_dump(),
             "risk_decision": rd.model_dump(),
         }
+        if as_of:
+            payload["decision_date"] = backtest_note(as_of)
         earlier = [("bull.key_numbers", debate["bull"].key_numbers),
                    ("bear.key_numbers", debate["bear"].key_numbers)]
         # the PM may also quote the risk numbers (size, stop, max loss)
@@ -53,10 +80,10 @@ def run_pod(a: str, b: str, tracer: Tracer | None = None, client=None) -> dict:
             pm = pm.model_copy(update={"decision": "pass"})
             tracer.log(event="override", reason="risk rejected; PM trade changed to pass")
 
-        if record_proposal(tracer.run_id, rd, pm):
+        if not as_of and record_proposal(tracer.run_id, rd, pm):
             tracer.log(event="proposal_recorded", table="pod_proposals")
 
-    result = {"run_id": tracer.run_id, "pair": [a.upper(), b.upper()],
+    result = {"run_id": tracer.run_id, "pair": [a.upper(), b.upper()], "as_of": as_of,
               "research": research["reports"], **debate, "pm": pm, "fact_check": fc,
               "seconds": total.seconds, "totals": tracer.totals()}
     memo = render_memo(result)

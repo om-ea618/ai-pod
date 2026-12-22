@@ -110,5 +110,77 @@ def test_valuation_is_computed_in_code():
     company = {"latest": {"net_income": 10e9, "revenue": 100e9},
                "ratios": {"free_cash_flow": 5e9}}
     v = valuation(200e9, company)
-    assert v == {"market_cap": 200e9, "pe_ratio": 20.0, "price_to_sales": 2.0, "fcf_yield": 0.025}
+    assert (v["pe_ratio"], v["price_to_sales"], v["fcf_yield"]) == (20.0, 2.0, 0.025)
+    assert v["basis"] == "fiscal year ending None" and v["earnings_used"] == 10e9
+    # with 10-Q data, valuation switches to the trailing twelve months
+    company["recent"] = {"period_end": "2026-10-31", "net_income_ttm": 16e9, "revenue_ttm": 120e9}
+    v = valuation(200e9, company)
+    assert v["pe_ratio"] == 12.5 and v["basis"] == "trailing 12 months to 2026-10-31"
     assert valuation(None, company)["market_cap"] is None
+
+
+def test_pair_history_is_indexed_and_has_a_zscore():
+    from src.tools.market import pair_history
+    idx = pd.bdate_range("2025-01-01", periods=120)
+    closes = pd.DataFrame({"AAA": np.linspace(50, 75, 120), "BBB": np.full(120, 20.0)}, index=idx)
+    h = pair_history(closes, "AAA", "BBB")
+    assert h["AAA"][0] == 100 and h["AAA"][-1] == 150 and h["BBB"][-1] == 100
+    assert h["zscore"][0] is None and h["zscore"][-1] > 0
+    assert len(h["dates"]) == len(h["zscore"]) == 120
+
+
+def q(start, end, val, filed, form="10-Q"):
+    return {"start": start, "end": end, "val": val, "filed": filed, "form": form, "accn": "0000-q"}
+
+
+QUARTERLY = [
+    q("2024-01-01", "2024-12-31", 1_000, "2025-02-01", "10-K"),
+    q("2025-01-01", "2025-12-31", 900, "2026-02-01", "10-K"),            # the annual trend: down 10%
+    q("2025-01-01", "2025-09-30", 660, "2025-11-01"),                    # last year's nine months
+    q("2026-01-01", "2026-09-30", 792, "2026-11-01"),                    # this year's nine months: up 20%
+    q("2026-07-01", "2026-09-30", 280, "2026-11-01"),                    # a single quarter: not year-to-date
+    q("2026-01-01", "2026-06-30", 500, "2026-08-01"),
+    q("2025-01-01", "2025-06-30", 430, "2025-08-01"),
+]
+
+
+def test_ten_q_data_gives_year_to_date_growth_and_trailing_twelve_months():
+    from src.tools.sec import recent_period
+    r = recent_period(QUARTERLY)
+    assert (r["period_end"], r["months"]) == ("2026-09-30", 9)
+    assert r["ytd_growth"] == 0.2                    # the turn the annual numbers miss
+    assert r["ttm"] == 900 + 792 - 660
+    assert recent_period(QUARTERLY[:2]) is None      # no 10-Q since the 10-K
+
+
+def test_as_of_hides_filings_made_later():
+    from src.tools.sec import recent_ratios
+    facts = {"facts": {"us-gaap": {"Revenues": {"units": {"USD": QUARTERLY}}}}}
+    then = parse_fundamentals(facts, as_of="2026-08-15")
+    assert recent_ratios(then)["period_end"] == "2026-06-30"       # the Q3 10-Q wasn't out yet
+    early = parse_fundamentals(facts, as_of="2026-01-15")
+    assert early["revenue"]["values"][0]["value"] == 1_000         # nor was the 2025 10-K
+
+
+def test_parser_takes_the_tag_the_company_uses_now():
+    old_tag = [fact("2019-12-31", 500, "2020-02-01", start="2019-01-01")]
+    new_tag = [fact("2025-12-31", 900, "2026-02-01", start="2025-01-01")]
+    facts = {"facts": {"us-gaap": {
+        "RevenueFromContractWithCustomerExcludingAssessedTax": {"units": {"USD": old_tag}},
+        "Revenues": {"units": {"USD": new_tag}},
+        "LiabilitiesAndStockholdersEquity": {"units": {"USD": [fact("2025-12-31", 1_000, "2026-02-01")]}},
+        "StockholdersEquity": {"units": {"USD": [fact("2025-12-31", 400, "2026-02-01")]}},
+    }}}
+    m = parse_fundamentals(facts)
+    assert m["revenue"]["tag"] == "Revenues" and m["revenue"]["values"][0]["value"] == 900
+    assert m["total_liabilities"]["values"][0]["value"] == 600      # total minus equity
+
+
+def test_share_count_is_point_in_time_and_never_stale():
+    from src.tools.sec import shares_outstanding
+    shares = [{"end": "2026-05-20", "val": 100, "filed": "2026-05-28"},
+              {"end": "2026-11-18", "val": 90, "filed": "2026-11-25"}]
+    facts = {"facts": {"dei": {"EntityCommonStockSharesOutstanding": {"units": {"shares": shares}}}}}
+    assert shares_outstanding(facts, "2026-06-22") == 100
+    assert shares_outstanding(facts, "2026-12-22") == 90
+    assert shares_outstanding(facts, "2028-01-01") is None

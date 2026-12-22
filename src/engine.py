@@ -24,7 +24,33 @@ def _is_tool_choice_unsupported(err: Exception) -> bool:
     return isinstance(err, anthropic.BadRequestError) and "tool_choice" in str(err)
 
 
+class AccountError(RuntimeError):
+    """The API account can't serve requests: no credit, bad key, no access.
+    Retrying or moving to the next pair won't help, so everything stops."""
+
+
+def _account_problem(e: Exception) -> str | None:
+    msg = str(e).lower()
+    if "credit balance" in msg:
+        return "The Anthropic account is out of credit. Add credit in the Claude Console and run again."
+    if isinstance(e, (anthropic.AuthenticationError, anthropic.PermissionDeniedError)):
+        return "The Anthropic API key was rejected. Check ANTHROPIC_API_KEY in .env."
+    return None
+
+
 def _create(client, model: str, **kwargs):
+    try:
+        return _create_once(client, model, **kwargs)
+    except AccountError:
+        raise
+    except Exception as e:
+        problem = _account_problem(e)
+        if problem:
+            raise AccountError(problem) from e
+        raise
+
+
+def _create_once(client, model: str, **kwargs):
     """Force the model to answer through the tool when it allows that. Some
     models reject forced tool use; for those, fall back to letting the model
     choose (the prompt tells it to call submit_report, and validation plus
@@ -44,7 +70,9 @@ def _create(client, model: str, **kwargs):
 def get_client():
     global _client
     if _client is None:
-        _client = anthropic.Anthropic()  # reads ANTHROPIC_API_KEY from the environment
+        # reads ANTHROPIC_API_KEY from the environment. The SDK retries rate
+        # limits, overloads and dropped connections with backoff on its own.
+        _client = anthropic.Anthropic(max_retries=4, timeout=120)
     return _client
 
 
@@ -123,7 +151,9 @@ def repair_output(raw, output_model: type[BaseModel]):
         value = fixed.get(name)
         if isinstance(value, str) and value.strip()[:1] in ("[", "{"):
             try:
-                fixed[name] = value = json.loads(value)
+                # raw_decode reads the first complete JSON value and ignores
+                # anything the model left after it, like a stray "}]"
+                fixed[name] = value = json.JSONDecoder().raw_decode(value.strip())[0]
             except ValueError:
                 pass
         if isinstance(value, list):
