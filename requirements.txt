@@ -1,0 +1,11 @@
+anthropic
+pydantic
+python-dotenv
+pyyaml
+requests
+tenacity
+numpy
+pandas
+yfinance
+streamlit
+pytest

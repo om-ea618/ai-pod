@@ -1,0 +1,51 @@
+# ai-pod settings. Change behavior here, not in the code.
+
+sec:
+  # The SEC asks every automated request to identify itself as "Name email".
+  # Put yours in .env as SEC_USER_AGENT (kept out of the code and out of git).
+  user_agent_env: "SEC_USER_AGENT"
+
+cache:
+  dir: ".cache"
+  ttl_hours:
+    sec: 24      # filings change rarely
+    prices: 12
+    news: 1
+
+market:
+  lookback: "1y"
+  benchmark: "SPY"
+
+models:
+  fast: "claude-haiku-5-5"      # summaries, research
+  strong: "claude-sonnet-5-5"   # debate, risk, final decision
+  max_tokens: 4000              # bull/bear/PM answers are long; 2000 cut them off
+  max_retries: 2                # re-ask if the output fails validation
+
+agents:                         # which model each agent uses
+  fundamentals: fast
+  market: fast
+  news: fast
+  bull: strong
+  bear: strong
+  risk: strong
+  pm: strong
+
+# Optional: USD per million tokens, from Anthropic's pricing page.
+# Leave as null and the trace records tokens only.
+pricing:
+  claude-haiku-5-5: {input: null, output: null}
+  claude-sonnet-5-5: {input: null, output: null}
+
+risk:                            # hard limits, enforced in code (src/risk.py)
+  target_annual_risk_usd: 300000 # size each leg so the spread's yearly vol is ~this
+  max_leg_usd: 2000000           # never more than this on either side
+  min_leg_usd: 250000            # smaller than this isn't worth trading
+  max_net_usd: 50000             # pair must stay close to dollar-neutral
+  max_spread_vol: 0.45           # spread more volatile than this: no trade
+  weak_hedge_correlation: 0.30   # below this, halve the size
+  max_stop_loss_pct: 0.10        # stop can never be looser than 10% on the spread
+
+book:                           # the Morning Risk & Recon database
+  db_path: "../morning-risk-recon/data/fund.db"   # relative to this project
+  team: "Consumer"              # the team whose limits the pod trades under
